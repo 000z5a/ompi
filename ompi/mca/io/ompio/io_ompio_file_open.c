@@ -73,7 +73,7 @@ int mca_io_ompio_file_open (ompi_communicator_t *comm,
     ret = mca_common_ompio_file_open(comm,filename,amode,info,&data->ompio_fh,use_sharedfp);
 
     if ( OMPI_SUCCESS == ret ) {
-        fh->f_flags |= OMPIO_FILE_IS_OPEN;
+        data->ompio_fh.f_flags |= OMPIO_FILE_IS_OPEN;
     }
 
 

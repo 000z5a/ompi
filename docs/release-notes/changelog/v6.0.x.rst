@@ -165,6 +165,10 @@ Open MPI version v6.0.0
   compiler for building C applications against the MPI-5 ABI. Note that
   Fortran ABI support is not yet included.
 
+- Fixed MPI file I/O with accelerator device buffers.  OMPIO passed the
+  device pointer to the operating system instead of staging the data
+  through host memory, so reads and writes failed.
+
 - Fixed ``MPI_File_iwrite`` and ``MPI_File_iread`` when the data goes
   through a temporary buffer (device memory, or a data representation
   such as ``external32``).  The individual file pointer moved by the

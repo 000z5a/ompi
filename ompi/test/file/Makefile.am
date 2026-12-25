@@ -26,6 +26,11 @@ check_PROGRAMS = \
         file_info_memkind \
         file_datarep \
         file_nonblocking_view
+# Looks at the internal ompi_file_t, so it cannot be built against the
+# MPI Forum ABI header.
+if !OMPI_STANDARD_ABI_ONLY
+check_PROGRAMS += file_accel_assert
+endif
 TESTS = $(check_PROGRAMS)
 
 common_headers = ompio_file_info_common.h
@@ -81,8 +86,14 @@ file_nonblocking_view_SOURCES = file_nonblocking_view.c $(common_headers)
 file_nonblocking_view_LDFLAGS = $(common_ldflags)
 file_nonblocking_view_LDADD = $(common_ldadd)
 
+if !OMPI_STANDARD_ABI_ONLY
+file_accel_assert_SOURCES = file_accel_assert.c $(common_headers)
+file_accel_assert_LDFLAGS = $(common_ldflags)
+file_accel_assert_LDADD = $(common_ldadd)
+endif
+
 distclean-local:
 	rm -rf *.dSYM .deps .libs *.la *.lo *.log *.o *.trs \
 		file_info_defaults file_info_hints file_info_set_view \
 		file_info_memkind file_datarep file_nonblocking_view \
-		Makefile
+		file_accel_assert Makefile
