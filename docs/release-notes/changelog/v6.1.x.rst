@@ -8,6 +8,13 @@ Open MPI version v6.1.0
 --------------------------
 :Date: ...fill me in...
 
+- Fixed ``MPI_File_iwrite`` and ``MPI_File_iread`` when the data goes
+  through a temporary buffer (device memory, or a data representation
+  such as ``external32``).  The individual file pointer moved by the
+  number of bytes instead of the number of etypes, so the next operation
+  accessed the wrong place in the file, and the count in the status could
+  be wrong.
+
 - ``coll/tuned``: ``MPI_Allgather`` and ``MPI_Allgatherv`` no longer hang,
   fail or return wrong data when the send and receive counts differ, when
   processes pass different send counts and datatypes for the same data,

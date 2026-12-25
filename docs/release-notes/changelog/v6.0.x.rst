@@ -164,3 +164,10 @@ Open MPI version v6.0.0
   creation of a new ``libmpi_abi.so`` library and the ``mpicc_abi`` wrapper
   compiler for building C applications against the MPI-5 ABI. Note that
   Fortran ABI support is not yet included.
+
+- Fixed ``MPI_File_iwrite`` and ``MPI_File_iread`` when the data goes
+  through a temporary buffer (device memory, or a data representation
+  such as ``external32``).  The individual file pointer moved by the
+  number of bytes instead of the number of etypes, so the next operation
+  accessed the wrong place in the file, and the count in the status could
+  be wrong.

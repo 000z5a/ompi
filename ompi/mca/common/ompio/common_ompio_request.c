@@ -76,6 +76,9 @@ void mca_common_ompio_request_construct(mca_ompio_request_t* req)
     req->req_ompi.req_free     = mca_common_ompio_request_free;
     req->req_ompi.req_cancel   = mca_common_ompio_request_cancel;
     req->req_ompi.req_type     = OMPI_REQUEST_IO;
+    /* a parent request adds up the counts of its subrequests */
+    req->req_ompi.req_status._ucount    = 0;
+    req->req_ompi.req_status._cancelled = 0;
     req->req_data              = NULL;
     req->req_tbuf              = NULL;
     req->req_size              = 0;

@@ -439,9 +439,9 @@ int mca_common_ompio_file_iwrite (ompio_file_t *fh,
              * from the wrong file position. The request will update
              * the position where to write the next chunk of data
              * using its internal copy of the file view and file pointer
-             * position.
+             * position. The offset is in units of etypes, max_data in bytes.
              */
-            mca_common_ompio_set_explicit_offset (fh, prev_offset+max_data);
+            mca_common_ompio_set_explicit_offset (fh, prev_offset + max_data / fh->f_fview.f_etype_size);
         }
         else {
             mca_common_ompio_decode_datatype (fh, datatype, count,

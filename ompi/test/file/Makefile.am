@@ -24,7 +24,8 @@ check_PROGRAMS = \
         file_info_hints \
         file_info_set_view \
         file_info_memkind \
-        file_datarep
+        file_datarep \
+        file_nonblocking_view
 TESTS = $(check_PROGRAMS)
 
 common_headers = ompio_file_info_common.h
@@ -76,7 +77,12 @@ file_datarep_SOURCES = file_datarep.c
 file_datarep_LDFLAGS = $(common_ldflags)
 file_datarep_LDADD = $(common_ldadd)
 
+file_nonblocking_view_SOURCES = file_nonblocking_view.c $(common_headers)
+file_nonblocking_view_LDFLAGS = $(common_ldflags)
+file_nonblocking_view_LDADD = $(common_ldadd)
+
 distclean-local:
 	rm -rf *.dSYM .deps .libs *.la *.lo *.log *.o *.trs \
 		file_info_defaults file_info_hints file_info_set_view \
-		file_info_memkind file_datarep Makefile
+		file_info_memkind file_datarep file_nonblocking_view \
+		Makefile

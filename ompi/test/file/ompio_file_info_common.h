@@ -55,6 +55,19 @@ static inline int finfo_info_get(MPI_Info info, const char *key, char *value)
     return flag;
 }
 
+/* Record one assertion: 'condition' must hold. */
+static inline void finfo_check(finfo_result_t *res, int condition,
+                               const char *what)
+{
+    ++res->checks;
+    if (condition) {
+        printf("PASS: %s\n", what);
+    } else {
+        ++res->failures;
+        printf("FAIL: %s\n", what);
+    }
+}
+
 /* Check that an MPI call returned MPI_SUCCESS. */
 static inline void finfo_check_rc(finfo_result_t *res, int rc, const char *call)
 {
