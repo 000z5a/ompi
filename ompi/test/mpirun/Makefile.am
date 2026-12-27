@@ -46,6 +46,7 @@ EXTRA_DIST = \
         coll_accelerator_host_bufs.c \
         comm_idup_overlap.c \
         late_first_contact.c \
+        mrecv_datatype.c \
         session_first_touch.c \
         session_partial_batch.c \
         spawn_first_touch.c \
@@ -100,6 +101,14 @@ spawn_runner = $(MPIRUN) --timeout $(MPIRUN_TIMEOUT) --oversubscribe \
 tcp_runner = $(MPIRUN) --timeout $(MPIRUN_TIMEOUT) \
         -n $(MPIRUN_NP) --map-by ppr:$(MPIRUN_NP):node \
         --mca pml ob1 --mca btl self,tcp
+
+# Two ranks with the CM PML over the OFI MTL.  The tcp provider is asked
+# for by name because it is excluded by default, and it is the one that
+# is available without special hardware.
+ofi_runner = $(MPIRUN) --timeout $(MPIRUN_TIMEOUT) \
+        -n $(MPIRUN_NP) --map-by ppr:$(MPIRUN_NP):node \
+        --mca pml cm --mca mtl ofi --mca btl self \
+        --mca opal_common_ofi_provider_include tcp
 
 # The modex settings have to be in the *MPI processes'* environment;
 # "mpirun --mca pmix_base_async_modex 1" does not reach them.
@@ -302,6 +311,15 @@ check-mpirun:
 	    $(MPICC) -g "$(srcdir)/spawn_first_touch.c" -o spawn_first_touch; \
 	    echo "=== spawn first touch, direct modex ==="; \
 	    run env $(DIRECT_MODEX) $(spawn_runner) ./spawn_first_touch; \
+	    $(MPICC) -g "$(srcdir)/mrecv_datatype.c" -o mrecv_datatype; \
+	    echo "=== matched receive with a datatype, default transports ==="; \
+	    run $(mpirun_runner) ./mrecv_datatype; \
+	    if $(ofi_runner) ./any_source_oneway >/dev/null 2>&1; then \
+	        echo "=== matched receive with a datatype, OFI MTL ==="; \
+	        run $(ofi_runner) ./mrecv_datatype; \
+	    else \
+	        echo "SKIP: the OFI MTL is not usable here"; \
+	    fi; \
 	    if $(OMPI_INFO) --param coll accelerator --level 9 2>/dev/null \
 	            | grep -q coll_accelerator_staging_max; then \
 	        $(MPICC) -g "$(srcdir)/coll_accelerator_host_bufs.c" \
@@ -325,6 +343,7 @@ clean-local:
 	    coll_accelerator_host_bufs coll_accelerator_host_bufs.dSYM \
 	    comm_idup_overlap comm_idup_overlap.dSYM \
 	    late_first_contact late_first_contact.dSYM \
+	    mrecv_datatype mrecv_datatype.dSYM \
 	    session_first_touch session_first_touch.dSYM \
 	    session_partial_batch session_partial_batch.dSYM \
 	    spawn_first_touch spawn_first_touch.dSYM \

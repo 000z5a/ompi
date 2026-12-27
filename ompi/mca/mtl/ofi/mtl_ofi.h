@@ -1455,6 +1455,26 @@ ompi_mtl_ofi_mrecv_callback(struct fi_cq_tagged_entry *wc,
     status->MPI_ERROR = MPI_SUCCESS;
     status->_ucount = wc->len;
 
+    ompi_mtl_ofi_deregister_buffer(ofi_req);
+    ofi_req->mr = NULL;
+
+    /**
+     * Unpack data into recv buffer if necessary.  Unpacking frees the
+     * temporary buffer.
+     */
+    if (OPAL_UNLIKELY(NULL != ofi_req->buffer && 0 < wc->len)) {
+        ompi_ret = ompi_mtl_datatype_unpack(ofi_req->convertor,
+                                            ofi_req->buffer,
+                                            wc->len);
+        ofi_req->buffer = NULL;
+        if (OPAL_UNLIKELY(OMPI_SUCCESS != ompi_ret)) {
+            opal_output_verbose(1, opal_common_ofi.output,
+                                "%s:%d: ompi_mtl_datatype_unpack failed: %d",
+                                __FILE__, __LINE__, ompi_ret);
+            status->MPI_ERROR = ompi_ret;
+        }
+    }
+
     ompi_mtl_ofi_deregister_and_free_buffer(ofi_req);
 
     if (OPAL_UNLIKELY(MTL_OFI_IS_SYNC_SEND(wc->tag))) {
