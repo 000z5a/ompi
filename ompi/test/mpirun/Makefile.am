@@ -46,6 +46,7 @@ EXTRA_DIST = \
         coll_accelerator_host_bufs.c \
         comm_idup_overlap.c \
         late_first_contact.c \
+        many_small_gets.c \
         session_first_touch.c \
         session_partial_batch.c \
         spawn_first_touch.c \
@@ -100,6 +101,14 @@ spawn_runner = $(MPIRUN) --timeout $(MPIRUN_TIMEOUT) --oversubscribe \
 tcp_runner = $(MPIRUN) --timeout $(MPIRUN_TIMEOUT) \
         -n $(MPIRUN_NP) --map-by ppr:$(MPIRUN_NP):node \
         --mca pml ob1 --mca btl self,tcp
+
+# Two ranks with osc/rdma over the UCT BTL and nothing else to fall back
+# to.  This needs an InfiniBand or RoCE device.
+UCT_DEVICE = mlx5_0
+uct_runner = $(MPIRUN) --timeout $(MPIRUN_TIMEOUT) \
+        -n $(MPIRUN_NP) --map-by ppr:$(MPIRUN_NP):node \
+        --mca pml ob1 --mca btl self,uct --mca osc rdma \
+        --mca btl_uct_memory_domains $(UCT_DEVICE)
 
 # The modex settings have to be in the *MPI processes'* environment;
 # "mpirun --mca pmix_base_async_modex 1" does not reach them.
@@ -302,6 +311,15 @@ check-mpirun:
 	    $(MPICC) -g "$(srcdir)/spawn_first_touch.c" -o spawn_first_touch; \
 	    echo "=== spawn first touch, direct modex ==="; \
 	    run env $(DIRECT_MODEX) $(spawn_runner) ./spawn_first_touch; \
+	    $(MPICC) -g "$(srcdir)/many_small_gets.c" -o many_small_gets; \
+	    echo "=== many small gets, default transports ==="; \
+	    run $(mpirun_runner) ./many_small_gets; \
+	    if $(uct_runner) ./any_source_oneway >/dev/null 2>&1; then \
+	        echo "=== many small gets, UCT BTL ==="; \
+	        run $(uct_runner) ./many_small_gets; \
+	    else \
+	        echo "SKIP: the UCT BTL is not usable here"; \
+	    fi; \
 	    if $(OMPI_INFO) --param coll accelerator --level 9 2>/dev/null \
 	            | grep -q coll_accelerator_staging_max; then \
 	        $(MPICC) -g "$(srcdir)/coll_accelerator_host_bufs.c" \
@@ -325,6 +343,7 @@ clean-local:
 	    coll_accelerator_host_bufs coll_accelerator_host_bufs.dSYM \
 	    comm_idup_overlap comm_idup_overlap.dSYM \
 	    late_first_contact late_first_contact.dSYM \
+	    many_small_gets many_small_gets.dSYM \
 	    session_first_touch session_first_touch.dSYM \
 	    session_partial_batch session_partial_batch.dSYM \
 	    spawn_first_touch spawn_first_touch.dSYM \

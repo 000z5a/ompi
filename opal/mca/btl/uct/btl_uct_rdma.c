@@ -91,6 +91,16 @@ static void mca_btl_uct_get_unpack(void *arg, const void *data, size_t length)
     memcpy(arg, data, length);
 }
 
+/* The callers try again later only if they are told that resources ran out */
+static inline int mca_btl_uct_rdma_status_to_rc(ucs_status_t ucs_status)
+{
+    if (OPAL_LIKELY(UCS_OK == ucs_status)) {
+        return OPAL_SUCCESS;
+    }
+
+    return UCS_ERR_NO_RESOURCE == ucs_status ? OPAL_ERR_OUT_OF_RESOURCE : OPAL_ERROR;
+}
+
 int mca_btl_uct_get(mca_btl_base_module_t *btl, mca_btl_base_endpoint_t *endpoint,
                     void *local_address, uint64_t remote_address,
                     mca_btl_base_registration_handle_t *local_handle,
@@ -167,7 +177,7 @@ int mca_btl_uct_get(mca_btl_base_module_t *btl, mca_btl_base_endpoint_t *endpoin
 
     mca_btl_uct_rkey_release(uct_btl, &rkey);
 
-    return OPAL_LIKELY(UCS_OK == ucs_status) ? OPAL_SUCCESS : OPAL_ERR_RESOURCE_BUSY;
+    return mca_btl_uct_rdma_status_to_rc(ucs_status);
 }
 
 struct mca_btl_uct_put_pack_args_t {
@@ -282,7 +292,7 @@ int mca_btl_uct_put(mca_btl_base_module_t *btl, mca_btl_base_endpoint_t *endpoin
 
     mca_btl_uct_rkey_release(uct_btl, &rkey);
 
-    return OPAL_LIKELY(UCS_OK == ucs_status) ? OPAL_SUCCESS : OPAL_ERR_RESOURCE_BUSY;
+    return mca_btl_uct_rdma_status_to_rc(ucs_status);
 }
 
 int mca_btl_uct_flush(mca_btl_base_module_t *btl, mca_btl_base_endpoint_t *endpoint)
