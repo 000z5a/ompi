@@ -390,6 +390,10 @@ Open MPI version v6.1.0
   value, and gives the empty string a defined meaning for the
   ``mpi_memory_alloc_kinds`` info key.  Empty *keys* remain invalid.
 
+- ``coll/xhc``: ``MPI_Allreduce`` and ``MPI_Reduce`` no longer return wrong
+  results for more than one element of a predefined pair datatype with a
+  gap, such as ``MPI_DOUBLE_INT`` with ``MPI_MAXLOC``.
+
 - Partitioned communication fixes:
 
   - ``MPI_Parrived`` now returns ``flag = true`` for a null request

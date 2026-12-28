@@ -46,6 +46,7 @@ EXTRA_DIST = \
         coll_accelerator_host_bufs.c \
         comm_idup_overlap.c \
         late_first_contact.c \
+        reduce_pair_types.c \
         session_first_touch.c \
         session_partial_batch.c \
         spawn_first_touch.c \
@@ -302,6 +303,17 @@ check-mpirun:
 	    $(MPICC) -g "$(srcdir)/spawn_first_touch.c" -o spawn_first_touch; \
 	    echo "=== spawn first touch, direct modex ==="; \
 	    run env $(DIRECT_MODEX) $(spawn_runner) ./spawn_first_touch; \
+	    $(MPICC) -g "$(srcdir)/reduce_pair_types.c" -o reduce_pair_types; \
+	    echo "=== MAXLOC and MINLOC on pairs ==="; \
+	    run $(oversub_runner) ./reduce_pair_types; \
+	    if $(OMPI_INFO) --param coll xhc --level 9 2>/dev/null \
+	            | grep -q coll_xhc_priority; then \
+	        echo "=== MAXLOC and MINLOC on pairs, coll/xhc ==="; \
+	        run $(oversub_runner) --mca btl self,sm \
+	            --mca coll_xhc_priority 100 ./reduce_pair_types; \
+	    else \
+	        echo "SKIP: coll/xhc is not built"; \
+	    fi; \
 	    if $(OMPI_INFO) --param coll accelerator --level 9 2>/dev/null \
 	            | grep -q coll_accelerator_staging_max; then \
 	        $(MPICC) -g "$(srcdir)/coll_accelerator_host_bufs.c" \
@@ -325,6 +337,7 @@ clean-local:
 	    coll_accelerator_host_bufs coll_accelerator_host_bufs.dSYM \
 	    comm_idup_overlap comm_idup_overlap.dSYM \
 	    late_first_contact late_first_contact.dSYM \
+	    reduce_pair_types reduce_pair_types.dSYM \
 	    session_first_touch session_first_touch.dSYM \
 	    session_partial_batch session_partial_batch.dSYM \
 	    spawn_first_touch spawn_first_touch.dSYM \

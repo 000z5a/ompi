@@ -1604,6 +1604,14 @@ int mca_coll_xhc_allreduce_internal(const void *sbuf, void *rbuf,
         goto _fallback;
     }
 
+    /* Some predefined datatypes have gaps (e.g. MPI_DOUBLE_INT), while
+     * the data is addressed and copied according to the size of the type */
+    if(!ompi_datatype_is_contiguous_memory_layout(datatype, count)) {
+        WARN_ONCE("coll:xhc: Warning: XHC does not currently support "
+            "non-contiguous datatypes; utilizing fallback component");
+        goto _fallback;
+    }
+
     if(!module->zcopy_map_support
         && bytes_total > module->op_config[colltype].cico_max)
     {
