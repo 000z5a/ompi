@@ -45,6 +45,7 @@ EXTRA_DIST = \
         any_source_oneway.c \
         coll_accelerator_host_bufs.c \
         comm_idup_overlap.c \
+        gather_columns.c \
         late_first_contact.c \
         session_first_touch.c \
         session_partial_batch.c \
@@ -302,6 +303,13 @@ check-mpirun:
 	    $(MPICC) -g "$(srcdir)/spawn_first_touch.c" -o spawn_first_touch; \
 	    echo "=== spawn first touch, direct modex ==="; \
 	    run env $(DIRECT_MODEX) $(spawn_runner) ./spawn_first_touch; \
+	    $(MPICC) -g "$(srcdir)/gather_columns.c" -o gather_columns; \
+	    echo "=== MPI_Gather of matrix columns ==="; \
+	    run $(oversub_runner) ./gather_columns; \
+	    echo "=== MPI_Gather of matrix columns, binomial ==="; \
+	    run $(oversub_runner) --mca coll_tuned_priority 100 \
+	        --mca coll_tuned_use_dynamic_rules 1 \
+	        --mca coll_tuned_gather_algorithm 2 ./gather_columns; \
 	    if $(OMPI_INFO) --param coll accelerator --level 9 2>/dev/null \
 	            | grep -q coll_accelerator_staging_max; then \
 	        $(MPICC) -g "$(srcdir)/coll_accelerator_host_bufs.c" \
@@ -324,6 +332,7 @@ clean-local:
 	    any_source_oneway any_source_oneway.dSYM \
 	    coll_accelerator_host_bufs coll_accelerator_host_bufs.dSYM \
 	    comm_idup_overlap comm_idup_overlap.dSYM \
+	    gather_columns gather_columns.dSYM \
 	    late_first_contact late_first_contact.dSYM \
 	    session_first_touch session_first_touch.dSYM \
 	    session_partial_batch session_partial_batch.dSYM \

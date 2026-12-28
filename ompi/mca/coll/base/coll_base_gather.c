@@ -52,7 +52,6 @@ ompi_coll_base_gather_intra_binomial(const void *sbuf, size_t scount,
     char *ptmp     = NULL, *tempbuf  = NULL;
     ompi_coll_tree_t* bmtree;
     MPI_Status status;
-    MPI_Aint sextent, sgap = 0, ssize;
     MPI_Aint rextent, rgap = 0, rsize;
     mca_coll_base_module_t *base_module = (mca_coll_base_module_t*) module;
     mca_coll_base_comm_t *data = base_module->base_data;
@@ -106,24 +105,27 @@ ompi_coll_base_gather_intra_binomial(const void *sbuf, size_t scount,
         /* other non-leaf nodes, allocate temp buffer for data received from
          * children, the most we need is half of the total data elements due
          * to the property of binimoal tree */
-        ompi_datatype_type_extent(sdtype, &sextent);
-        ssize = opal_datatype_span(&sdtype->super, (int64_t)scount * size, &sgap);
-        tempbuf = (char *) malloc(ssize);
+        /* The data is kept packed. The send buffer describes the data of one
+         * process only: with a datatype such as a column of a matrix, the data
+         * of the next process would be placed on top of it. */
+        size_t packed_size;
+        ompi_datatype_type_size(sdtype, &packed_size);
+        packed_size *= scount;
+        tempbuf = (char *) malloc(packed_size * size);
         if (NULL == tempbuf) {
             err= OMPI_ERR_OUT_OF_RESOURCE; line = __LINE__; goto err_hndl;
         }
 
-        ptmp = tempbuf - sgap;
+        ptmp = tempbuf;
         /* local copy to tempbuf */
         err = ompi_datatype_sndrcv((void *)sbuf, scount, sdtype,
-                                   ptmp, scount, sdtype);
+                                   ptmp, packed_size, MPI_PACKED);
         if (MPI_SUCCESS != err) { line = __LINE__; goto err_hndl; }
 
-        /* use sdtype,scount as rdtype,rdcount since they are ignored on
-         * non-root procs */
-        rdtype = sdtype;
-        rcount = scount;
-        rextent = sextent;
+        /* rdtype,rdcount are ignored on non-root procs */
+        sdtype = rdtype = MPI_PACKED;
+        rcount = packed_size;
+        rextent = 1;  /* bytes */
         total_recv = rcount;
     } else {
         /* leaf nodes, no temp buffer needed, use sdtype,scount as
@@ -135,16 +137,17 @@ ompi_coll_base_gather_intra_binomial(const void *sbuf, size_t scount,
     if (!(vrank % 2)) {
         /* all non-leaf nodes recv from children */
         for (i = 0; i < bmtree->tree_nextsize; i++) {
-            int mycount = 0, vkid;
+            int vkid;
+            size_t mycount;
             /* figure out how much data I have to send to this child */
             vkid = (bmtree->tree_next[i] - root + size) % size;
             mycount = vkid - vrank;
-            if (mycount > (size - vkid))
+            if (mycount > (size_t)(size - vkid))
                 mycount = size - vkid;
             mycount *= rcount;
 
             OPAL_OUTPUT((ompi_coll_base_framework.framework_output,
-                         "ompi_coll_base_gather_intra_binomial rank %d recv %d mycount = %d",
+                         "ompi_coll_base_gather_intra_binomial rank %d recv %d mycount = %zu",
                          rank, bmtree->tree_next[i], mycount));
 
             err = MCA_PML_CALL(recv(ptmp + total_recv*rextent, (ptrdiff_t)rcount * size - total_recv, rdtype,

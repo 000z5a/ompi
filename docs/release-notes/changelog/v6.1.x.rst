@@ -390,6 +390,10 @@ Open MPI version v6.1.0
   value, and gives the empty string a defined meaning for the
   ``mpi_memory_alloc_kinds`` info key.  Empty *keys* remain invalid.
 
+- ``MPI_Gather`` no longer returns wrong data when the elements of the send
+  datatype interleave in memory, such as the columns of a matrix, and four
+  or more processes use the binomial algorithm.
+
 - Partitioned communication fixes:
 
   - ``MPI_Parrived`` now returns ``flag = true`` for a null request
