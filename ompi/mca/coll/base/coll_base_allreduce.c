@@ -1330,10 +1330,13 @@ int ompi_coll_base_allreduce_intra_allgather_reduce(const void *sbuf, void *rbuf
                                        comm, comm->c_coll->coll_allgather_module);
     if (MPI_SUCCESS != err) { line = __LINE__; goto err_hndl; }
 
-    for (int target = 1; target < size; target++) {
+    // ompi_op_reduce computes target = source op target; go from the last rank
+    // to the first one, so that the order is right for non-commutative operations
+    char *result = partial_buf_start + (ptrdiff_t)(size - 1) * count * extent;
+    for (int source = size - 2; source >= 0; source--) {
         ompi_op_reduce(op,
-                       partial_buf_start + (ptrdiff_t)target * count * extent,
-                       partial_buf_start,
+                       partial_buf_start + (ptrdiff_t)source * count * extent,
+                       result,
                        count,
                        dtype);
     }
@@ -1341,7 +1344,7 @@ int ompi_coll_base_allreduce_intra_allgather_reduce(const void *sbuf, void *rbuf
     // move data to rbuf
     err = ompi_datatype_copy_content_same_ddt(dtype, count,
                                               (char*)rbuf,
-                                              (char*)partial_buf_start);
+                                              result);
     if (MPI_SUCCESS != err) { line = __LINE__; goto err_hndl; }
 
     if (NULL != partial_buf) free(partial_buf);

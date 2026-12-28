@@ -44,6 +44,7 @@ EXTRA_DIST = \
         async_modex_wireup.c \
         any_source_oneway.c \
         coll_accelerator_host_bufs.c \
+        coll_forced_order.c \
         comm_idup_overlap.c \
         late_first_contact.c \
         session_first_touch.c \
@@ -302,6 +303,16 @@ check-mpirun:
 	    $(MPICC) -g "$(srcdir)/spawn_first_touch.c" -o spawn_first_touch; \
 	    echo "=== spawn first touch, direct modex ==="; \
 	    run env $(DIRECT_MODEX) $(spawn_runner) ./spawn_first_touch; \
+	    $(MPICC) -g "$(srcdir)/coll_forced_order.c" -o coll_forced_order; \
+	    for alg in reduce:2 reduce:3 reduce:4 reduce:5 reduce:6 reduce:7 \
+	            reduce:8 allreduce:3 allreduce:7 reduce_scatter:2 \
+	            reduce_scatter:3 reduce_scatter:4; do \
+	        echo "=== non-commutative reductions, coll/tuned $$alg ==="; \
+	        run $(oversub_runner) --mca coll_tuned_priority 100 \
+	            --mca coll_tuned_use_dynamic_rules 1 \
+	            --mca coll_tuned_$${alg%:*}_algorithm $${alg#*:} \
+	            ./coll_forced_order; \
+	    done; \
 	    if $(OMPI_INFO) --param coll accelerator --level 9 2>/dev/null \
 	            | grep -q coll_accelerator_staging_max; then \
 	        $(MPICC) -g "$(srcdir)/coll_accelerator_host_bufs.c" \
@@ -323,6 +334,7 @@ clean-local:
 	rm -rf async_modex_wireup async_modex_wireup.dSYM \
 	    any_source_oneway any_source_oneway.dSYM \
 	    coll_accelerator_host_bufs coll_accelerator_host_bufs.dSYM \
+	    coll_forced_order coll_forced_order.dSYM \
 	    comm_idup_overlap comm_idup_overlap.dSYM \
 	    late_first_contact late_first_contact.dSYM \
 	    session_first_touch session_first_touch.dSYM \

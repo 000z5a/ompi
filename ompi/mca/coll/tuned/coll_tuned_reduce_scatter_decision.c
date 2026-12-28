@@ -137,6 +137,14 @@ int ompi_coll_tuned_reduce_scatter_intra_do_this(const void *sbuf, void* rbuf,
         "coll:tuned:reduce_scatter_intra_do_this selected algorithm %d topo faninout %d segsize %d",
         algorithm, faninout, segsize));
 
+    /* An algorithm chosen by the user or by a rules file applies to all
+     * operations, but recursive halving (2) and ring (3) do not combine the
+     * data in rank order.  The fixed decision picks one that does. */
+    if (!ompi_op_is_commute(op) && (2 == algorithm || 3 == algorithm)) {
+        return ompi_coll_tuned_reduce_scatter_intra_dec_fixed(sbuf, rbuf, rcounts,
+                                                              dtype, op, comm, module);
+    }
+
     switch (algorithm) {
     case (0): return ompi_coll_tuned_reduce_scatter_intra_dec_fixed(sbuf, rbuf, rcounts,
                                                                     dtype, op, comm, module);

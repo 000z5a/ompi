@@ -161,6 +161,22 @@ int ompi_coll_tuned_reduce_intra_do_this(const void *sbuf, void* rbuf, size_t co
         "coll:tuned:reduce_intra_do_this selected algorithm %d topo faninout %d segsize %d",
         algorithm, faninout, segsize));
 
+    /* An algorithm chosen by the user or by a rules file applies to all
+     * operations, but only the linear and the in-order binary algorithms
+     * (and Rabenseifner's, which falls back to the linear one) combine the
+     * data in rank order.  The fixed decision picks one that does. */
+    if (!ompi_op_is_commute(op)) {
+        switch (algorithm) {
+        case (2):  /* chain */
+        case (3):  /* pipeline */
+        case (4):  /* binary */
+        case (5):  /* binomial */
+        case (8):  /* knomial */
+            return ompi_coll_tuned_reduce_intra_dec_fixed(sbuf, rbuf, count, dtype,
+                                                          op, root, comm, module);
+        }
+    }
+
     switch (algorithm) {
     case (0):  return ompi_coll_tuned_reduce_intra_dec_fixed(sbuf, rbuf, count, dtype,
                                                              op, root, comm, module);
