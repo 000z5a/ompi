@@ -296,7 +296,9 @@ Limitations
 * **Non-commutative** operators are not currently supported in
   reduction collectives.
 
-* **Derived datatypes** are not yet supported.
+* **Derived datatypes** are not yet supported in reduction collectives, and
+  neither are predefined datatypes with a gap, such as ``MPI_DOUBLE_INT``.
+  ``MPI_Bcast`` packs the data of non-contiguous datatypes.
 
 Other resources
 ---------------

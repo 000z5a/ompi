@@ -393,6 +393,10 @@ Open MPI version v6.1.0
 - ``coll/xhc``: ``MPI_Allreduce`` and ``MPI_Reduce`` no longer return wrong
   results for more than one element of a predefined pair datatype with a
   gap, such as ``MPI_DOUBLE_INT`` with ``MPI_MAXLOC``.
+- ``coll/xhc``: ``MPI_Bcast`` no longer hangs when some processes use a
+  predefined datatype and others a matching derived datatype, and no longer
+  loses data with predefined datatypes that have a gap, such as
+  ``MPI_DOUBLE_INT``.
 
 - Partitioned communication fixes:
 

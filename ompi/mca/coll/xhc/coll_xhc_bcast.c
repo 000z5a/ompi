@@ -14,6 +14,7 @@
 
 #include "ompi/constants.h"
 #include "ompi/datatype/ompi_datatype.h"
+#include "opal/datatype/opal_convertor.h"
 #include "ompi/communicator/communicator.h"
 #include "opal/util/show_help.h"
 #include "opal/util/minmax.h"
@@ -152,8 +153,8 @@ static void xhc_bcast_notify(xhc_bcast_ctx_t *ctx,
 
 // ------------------------------------------------
 
-static int xhc_bcast_init(void *buf, size_t count, ompi_datatype_t *datatype,
-        int root, xhc_op_data_t *data, xhc_bcast_ctx_t *ctx) {
+static int xhc_bcast_init(void *buf, size_t bytes_total, int root,
+        xhc_op_data_t *data, xhc_bcast_ctx_t *ctx) {
 
     ctx->buf = buf;
     ctx->root = root;
@@ -167,7 +168,7 @@ static int xhc_bcast_init(void *buf, size_t count, ompi_datatype_t *datatype,
     ctx->region_data = NULL;
     ctx->reg = NULL;
 
-    ctx->bytes_total = count * datatype->super.size;
+    ctx->bytes_total = bytes_total;
     ctx->bytes_avail = 0;
     ctx->bytes_done = 0;
 
@@ -414,21 +415,51 @@ static void xhc_bcast_fini(xhc_bcast_ctx_t *ctx) {
 
 // ------------------------------------------------
 
+/* Broadcast deals with contiguous memory only. Pack the data of any
+ * other datatype to, or unpack it from, a contiguous buffer. */
+static int xhc_bcast_convert(void *buf, size_t count,
+        ompi_datatype_t *datatype, void *packed, size_t bytes, bool pack) {
+
+    opal_convertor_t convertor;
+    struct iovec iov = {.iov_base = packed, .iov_len = bytes};
+    uint32_t iov_count = 1;
+    size_t max_data = bytes;
+
+    OBJ_CONSTRUCT(&convertor, opal_convertor_t);
+
+    if(pack) {
+        opal_convertor_copy_and_prepare_for_send(ompi_mpi_local_convertor,
+            &datatype->super, count, buf, 0, &convertor);
+        opal_convertor_pack(&convertor, &iov, &iov_count, &max_data);
+    } else {
+        opal_convertor_copy_and_prepare_for_recv(ompi_mpi_local_convertor,
+            &datatype->super, count, buf, 0, &convertor);
+        opal_convertor_unpack(&convertor, &iov, &iov_count, &max_data);
+    }
+
+    OBJ_DESTRUCT(&convertor);
+
+    return (bytes == max_data ? OMPI_SUCCESS : OMPI_ERROR);
+}
+
 int mca_coll_xhc_bcast(void *buf, size_t count, ompi_datatype_t *datatype,
     int root, ompi_communicator_t *ompi_comm, mca_coll_base_module_t *ompi_module)
 {
     xhc_module_t *module = (xhc_module_t *) ompi_module;
 
+    /* The ranks may pass different datatypes, as long as the type signatures
+     * match. Of the arguments, only the total size is known to be the same
+     * everywhere; whether to fall back must not depend on anything else. */
+    size_t bytes_total = count * datatype->super.size;
+
+    void *packed = NULL;
+
+    if(0 == bytes_total) {return OMPI_SUCCESS;}
+
     // ---
 
-    if(!ompi_datatype_is_predefined(datatype)) {
-        WARN_ONCE("coll:xhc: Warning: XHC does not currently support "
-            "derived datatypes; utilizing fallback component");
-        goto _fallback;
-    }
-
     if(!module->zcopy_support
-        && count * datatype->super.size > module->op_config[XHC_BCAST].cico_max)
+        && bytes_total > module->op_config[XHC_BCAST].cico_max)
     {
         WARN_ONCE("coll:xhc: Warning: No smsc support; utilizing fallback "
             "component for bcast greater than %zu bytes",
@@ -441,12 +472,27 @@ int mca_coll_xhc_bcast(void *buf, size_t count, ompi_datatype_t *datatype,
     xhc_bcast_ctx_t ctx;
     int err;
 
-    xhc_op_data_t *data = xhc_get_op_data(module,
-        XHC_BCAST, count * datatype->super.size);
+    xhc_op_data_t *data = xhc_get_op_data(module, XHC_BCAST, bytes_total);
     if(!data) {goto _fallback_permanent;}
 
-    err = xhc_bcast_init(buf, count, datatype, root, data, &ctx);
-    if(OMPI_SUCCESS != err) {return err;}
+    void *data_buf;
+
+    if(ompi_datatype_is_contiguous_memory_layout(datatype, count)) {
+        data_buf = (char *) buf + datatype->super.true_lb;
+    } else {
+        packed = malloc(bytes_total);
+        if(NULL == packed) {return OMPI_ERR_OUT_OF_RESOURCE;}
+        data_buf = packed;
+
+        if(module->rank == root) {
+            err = xhc_bcast_convert(buf, count,
+                datatype, packed, bytes_total, true);
+            if(OMPI_SUCCESS != err) {goto _end;}
+        }
+    }
+
+    err = xhc_bcast_init(data_buf, bytes_total, root, data, &ctx);
+    if(OMPI_SUCCESS != err) {goto _end;}
 
     /* Safe to alter the CICO buffer without checking any flags,
      * because this is this rank's personal buffer. In any past
@@ -461,21 +507,32 @@ int mca_coll_xhc_bcast(void *buf, size_t count, ompi_datatype_t *datatype,
     }
 
     while(OMPI_SUCCESS != (err = xhc_bcast_start(&ctx))) {
-        if(OMPI_ERR_WOULD_BLOCK != err) {return err;}
+        if(OMPI_ERR_WOULD_BLOCK != err) {goto _end;}
     }
 
     while(ctx.bytes_done < ctx.bytes_total) {
         err = xhc_bcast_work(&ctx);
 
         if(OMPI_SUCCESS != err && OMPI_ERR_WOULD_BLOCK != err) {
-            return err;
+            goto _end;
         }
     }
 
     xhc_bcast_ack(&ctx);
     xhc_bcast_fini(&ctx);
 
-    return OMPI_SUCCESS;
+    err = OMPI_SUCCESS;
+
+    if(packed && module->rank != root) {
+        err = xhc_bcast_convert(buf, count,
+            datatype, packed, bytes_total, false);
+    }
+
+_end:
+
+    free(packed);
+
+    return err;
 
     // ---
 

@@ -43,6 +43,7 @@
 EXTRA_DIST = \
         async_modex_wireup.c \
         any_source_oneway.c \
+        bcast_datatypes.c \
         coll_accelerator_host_bufs.c \
         comm_idup_overlap.c \
         late_first_contact.c \
@@ -303,6 +304,7 @@ check-mpirun:
 	    $(MPICC) -g "$(srcdir)/spawn_first_touch.c" -o spawn_first_touch; \
 	    echo "=== spawn first touch, direct modex ==="; \
 	    run env $(DIRECT_MODEX) $(spawn_runner) ./spawn_first_touch; \
+	    $(MPICC) -g "$(srcdir)/bcast_datatypes.c" -o bcast_datatypes; \
 	    $(MPICC) -g "$(srcdir)/reduce_pair_types.c" -o reduce_pair_types; \
 	    echo "=== MAXLOC and MINLOC on pairs ==="; \
 	    run $(oversub_runner) ./reduce_pair_types; \
@@ -311,6 +313,10 @@ check-mpirun:
 	        echo "=== MAXLOC and MINLOC on pairs, coll/xhc ==="; \
 	        run $(oversub_runner) --mca btl self,sm \
 	            --mca coll_xhc_priority 100 ./reduce_pair_types; \
+	        echo "=== MPI_Bcast datatypes, coll/xhc ==="; \
+	        run $(oversub_runner) --mca btl self,sm \
+	            --mca coll xhc,basic,libnbc,inter,self \
+	            --mca coll_xhc_priority 100 ./bcast_datatypes; \
 	    else \
 	        echo "SKIP: coll/xhc is not built"; \
 	    fi; \
@@ -334,6 +340,7 @@ check-mpirun:
 clean-local:
 	rm -rf async_modex_wireup async_modex_wireup.dSYM \
 	    any_source_oneway any_source_oneway.dSYM \
+	    bcast_datatypes bcast_datatypes.dSYM \
 	    coll_accelerator_host_bufs coll_accelerator_host_bufs.dSYM \
 	    comm_idup_overlap comm_idup_overlap.dSYM \
 	    late_first_contact late_first_contact.dSYM \
