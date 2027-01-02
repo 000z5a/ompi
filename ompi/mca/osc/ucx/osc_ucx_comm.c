@@ -409,17 +409,12 @@ bool osc_is_atomic_dt_op_supported(
             !ompi_osc_base_is_atomic_size_supported(remote_addr, dt_bytes)) {
         return false;
     }
-    /* Hardware-based atomic add for floating point is not supported */
-    else if ((
-                op == &ompi_mpi_op_no_op.op
+    /* Atomic add only works on integers. Complex types also have the bit of
+     * OMPI_DATATYPE_FLAG_DATA_FLOAT, see OMPI_DATATYPE_FLAG_DATA_COMPLEX. */
+    else if (op == &ompi_mpi_op_no_op.op
              || op == &ompi_mpi_op_replace.op
-             || op == &ompi_mpi_op_sum.op
-             )
-         && !(
-                op == &ompi_mpi_op_sum.op
-                && (dt == MPI_FLOAT || dt == MPI_DOUBLE
-                   || dt == MPI_LONG_DOUBLE || dt == MPI_FLOAT_INT)
-            )) {
+             || (op == &ompi_mpi_op_sum.op
+                 && !(dt->super.flags & OMPI_DATATYPE_FLAG_DATA_FLOAT))) {
         return true;
     }
 

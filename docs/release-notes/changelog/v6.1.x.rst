@@ -297,6 +297,13 @@ Open MPI version v6.1.0
   directly while other processes reached the same memory with network
   atomics, which is the mixing that guarantee exists to prevent.
 
+- Fixed wrong answers from ``MPI_Fetch_and_op`` with ``MPI_SUM`` in the
+  ``osc/ucx`` component for ``MPI_DOUBLE_PRECISION``, ``MPI_REAL``, the
+  other Fortran real types, and complex types of 8 bytes.  The component
+  added the bits of the two values as integers.  ``MPI_Accumulate`` and
+  ``MPI_Get_accumulate`` of one element had the same problem with the MCA
+  parameter ``osc_ucx_acc_single_intrinsic``.
+
 - Fixed wrong answers from one-sided (RMA) operations on a window
   allocated with ``MPI_Win_allocate`` when the target is a process on the
   same node but the operation is carried out by the underlying transport

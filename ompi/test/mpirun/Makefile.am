@@ -46,6 +46,7 @@ EXTRA_DIST = \
         coll_accelerator_host_bufs.c \
         comm_idup_overlap.c \
         late_first_contact.c \
+        rma_sum_types.c \
         session_first_touch.c \
         session_partial_batch.c \
         spawn_first_touch.c \
@@ -67,6 +68,11 @@ MPIRUN_TIMEOUT = 60
 
 mpirun_runner = $(MPIRUN) --timeout $(MPIRUN_TIMEOUT) \
         -n $(MPIRUN_NP) --map-by ppr:$(MPIRUN_NP):node
+
+# osc/ucx on any transport.  By default it is only available with some
+# network devices.
+osc_ucx_any = --mca osc ucx --mca opal_common_ucx_tls any \
+        --mca opal_common_ucx_devices any
 
 # Four processes, oversubscribed onto one node.  Ring / star /
 # all-to-all only differ with more than two ranks, and a test that keeps
@@ -302,6 +308,17 @@ check-mpirun:
 	    $(MPICC) -g "$(srcdir)/spawn_first_touch.c" -o spawn_first_touch; \
 	    echo "=== spawn first touch, direct modex ==="; \
 	    run env $(DIRECT_MODEX) $(spawn_runner) ./spawn_first_touch; \
+	    $(MPICC) -g "$(srcdir)/rma_sum_types.c" -o rma_sum_types; \
+	    echo "=== one-sided MPI_SUM by datatype, default components ==="; \
+	    run $(mpirun_runner) ./rma_sum_types; \
+	    if $(OMPI_INFO) --param osc ucx --level 9 2>/dev/null \
+	            | grep -q osc_ucx_acc_single_intrinsic; then \
+	        echo "=== one-sided MPI_SUM by datatype, osc/ucx ==="; \
+	        run $(mpirun_runner) $(osc_ucx_any) ./rma_sum_types; \
+	        echo "=== one-sided MPI_SUM by datatype, osc/ucx, single intrinsic ==="; \
+	        run $(mpirun_runner) $(osc_ucx_any) \
+	            --mca osc_ucx_acc_single_intrinsic 1 ./rma_sum_types; \
+	    fi; \
 	    if $(OMPI_INFO) --param coll accelerator --level 9 2>/dev/null \
 	            | grep -q coll_accelerator_staging_max; then \
 	        $(MPICC) -g "$(srcdir)/coll_accelerator_host_bufs.c" \
@@ -325,6 +342,7 @@ clean-local:
 	    coll_accelerator_host_bufs coll_accelerator_host_bufs.dSYM \
 	    comm_idup_overlap comm_idup_overlap.dSYM \
 	    late_first_contact late_first_contact.dSYM \
+	    rma_sum_types rma_sum_types.dSYM \
 	    session_first_touch session_first_touch.dSYM \
 	    session_partial_batch session_partial_batch.dSYM \
 	    spawn_first_touch spawn_first_touch.dSYM \
